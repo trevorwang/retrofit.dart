@@ -369,8 +369,25 @@ class RetrofitGenerator extends GeneratorForAnnotation<retrofit.RestApi> {
   /// Gets the return type adapted by CallAdapter.
   InterfaceType? getAdaptedReturnType(ConstantReader? callAdapter) {
     final callAdapterTypeVal = callAdapter?.typeValue as InterfaceType?;
+    final callAdapterElement = callAdapterTypeVal?.element;
+    if (callAdapterElement == null) {
+      return null;
+    }
+    // Instantiate with `dynamic` so bounded type parameters are not replaced
+    // by their bounds (analyzer >= 10.1 does so for type literals).
+    final dynamicType = callAdapterElement.library.typeProvider.dynamicType;
     final adaptedType =
-        callAdapterTypeVal?.superclass?.typeArguments.lastOrNull
+        callAdapterElement
+                .instantiate(
+                  typeArguments: [
+                    for (final _ in callAdapterElement.typeParameters)
+                      dynamicType,
+                  ],
+                  nullabilitySuffix: NullabilitySuffix.none,
+                )
+                .superclass
+                ?.typeArguments
+                .lastOrNull
             as InterfaceType?;
     return adaptedType;
   }
